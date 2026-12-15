@@ -1,0 +1,122 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-assoc-6419-esp-aeb
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.aebindustryrulecatalog.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-assoc-6419-esp-aeb")
+  (:iri-base "https://itonami.cloud/ns/aeb-industry-rule-catalog#")
+
+  (class :aeb-industry-rule-catalog/RegulatoryRule
+    (:extends [:kotoba/Resource])
+    (:implements [:aeb-industry-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :aeb-industry-rule-catalog/entityId)
+    (:required [:aeb-industry-rule-catalog/entityId :aeb-industry-rule-catalog/ruleCode :aeb-industry-rule-catalog/ruleTitle :aeb-industry-rule-catalog/ruleCategory :aeb-industry-rule-catalog/effectiveDate :aeb-industry-rule-catalog/revisionCount :aeb-industry-rule-catalog/isActive])
+    (:invariant "A RegulatoryRule cannot be created or modified unless linked to an active GovernanceBody with matching jurisdictionScope.")
+    (:meaning "Establishes that only the designated GovernanceBody may publish or amend RegulatoryRule instances."))
+
+  (class :aeb-industry-rule-catalog/MemberInstitution
+    (:extends [:kotoba/Resource])
+    (:implements [:aeb-industry-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :aeb-industry-rule-catalog/entityId)
+    (:required [:aeb-industry-rule-catalog/entityId :aeb-industry-rule-catalog/institutionName :aeb-industry-rule-catalog/cnbvCode :aeb-industry-rule-catalog/membershipDate :aeb-industry-rule-catalog/complianceScore :aeb-industry-rule-catalog/isSanctioned])
+    (:invariant "A ComplianceObligation must reference a RegulatoryRule whose isActive is true at the time of creation.")
+    (:meaning "Ensures that ComplianceObligation instances are always derived from an active RegulatoryRule."))
+
+  (class :aeb-industry-rule-catalog/ComplianceObligation
+    (:extends [:kotoba/Resource])
+    (:implements [:aeb-industry-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :aeb-industry-rule-catalog/entityId)
+    (:required [:aeb-industry-rule-catalog/entityId :aeb-industry-rule-catalog/obligationCode :aeb-industry-rule-catalog/obligationDescription :aeb-industry-rule-catalog/dueDate :aeb-industry-rule-catalog/isFulfilled :aeb-industry-rule-catalog/penaltyAmount])
+    (:invariant "A SanctionRecord may only be created when the sanctioned institution has at least two overdue ComplianceObligations.")
+    (:meaning "Governs the escalation path when a MemberInstitution accumulates multiple unresolved ComplianceObligations."))
+
+  (class :aeb-industry-rule-catalog/AuditLedgerEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:aeb-industry-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :aeb-industry-rule-catalog/entityId)
+    (:required [:aeb-industry-rule-catalog/entityId :aeb-industry-rule-catalog/eventTimestamp :aeb-industry-rule-catalog/eventDescription :aeb-industry-rule-catalog/actorIdentifier :aeb-industry-rule-catalog/ledgerHash :aeb-industry-rule-catalog/isVerified])
+    (:invariant "Once an AuditLedgerEntry is created, its ledgerHash and eventTimestamp must never be modified.")
+    (:meaning "Enforces that AuditLedgerEntry records are append-only and tamper-evident."))
+
+  (class :aeb-industry-rule-catalog/GovernanceBody
+    (:extends [:kotoba/Resource])
+    (:implements [:aeb-industry-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :aeb-industry-rule-catalog/entityId)
+    (:required [:aeb-industry-rule-catalog/entityId :aeb-industry-rule-catalog/bodyName :aeb-industry-rule-catalog/jurisdictionScope :aeb-industry-rule-catalog/foundedDate :aeb-industry-rule-catalog/memberCount :aeb-industry-rule-catalog/isActive])
+    (:invariant "A MemberInstitution with isSanctioned set to true must have at least one active SanctionRecord linked to it.")
+    (:meaning "Tracks the lifecycle of a MemberInstitution's membership status within AEB."))
+
+  (class :aeb-industry-rule-catalog/SanctionRecord
+    (:extends [:kotoba/Resource])
+    (:implements [:aeb-industry-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :aeb-industry-rule-catalog/entityId)
+    (:required [:aeb-industry-rule-catalog/entityId :aeb-industry-rule-catalog/sanctionType :aeb-industry-rule-catalog/imposedDate :aeb-industry-rule-catalog/expiryDate :aeb-industry-rule-catalog/fineAmount :aeb-industry-rule-catalog/isAppealable])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "A record of disciplinary action or sanction imposed on a member institution."))
+
+  (relation :aeb-industry-rule-catalog/ruleImposesObligation
+    (:from :aeb-industry-rule-catalog/RegulatoryRule)
+    (:to :aeb-industry-rule-catalog/ComplianceObligation)
+    (:foreign-key :aeb-industry-rule-catalog/entityId))
+
+  (relation :aeb-industry-rule-catalog/institutionSubjectToObligation
+    (:from :aeb-industry-rule-catalog/MemberInstitution)
+    (:to :aeb-industry-rule-catalog/ComplianceObligation)
+    (:foreign-key :aeb-industry-rule-catalog/entityId))
+
+  (relation :aeb-industry-rule-catalog/governanceBodyOverseesRule
+    (:from :aeb-industry-rule-catalog/GovernanceBody)
+    (:to :aeb-industry-rule-catalog/RegulatoryRule)
+    (:foreign-key :aeb-industry-rule-catalog/entityId))
+
+  (relation :aeb-industry-rule-catalog/institutionReceivedSanction
+    (:from :aeb-industry-rule-catalog/MemberInstitution)
+    (:to :aeb-industry-rule-catalog/SanctionRecord)
+    (:foreign-key :aeb-industry-rule-catalog/entityId))
+
+  (relation :aeb-industry-rule-catalog/auditEntryDocumentsEvent
+    (:from :aeb-industry-rule-catalog/AuditLedgerEntry)
+    (:to :aeb-industry-rule-catalog/MemberInstitution)
+    (:foreign-key :aeb-industry-rule-catalog/entityId))
+
+  (action :aeb-industry-rule-catalog/publish-regulatory-rule
+    (:target :aeb-industry-rule-catalog/RegulatoryRule)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Publishes a new self-regulatory rule into the AEB catalog and sets it as active."))
+
+  (action :aeb-industry-rule-catalog/register-member-institution
+    (:target :aeb-industry-rule-catalog/MemberInstitution)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Registers a new banking institution as an AEB member and records its membership date."))
+
+  (action :aeb-industry-rule-catalog/fulfill-compliance-obligation
+    (:target :aeb-industry-rule-catalog/ComplianceObligation)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Marks a compliance obligation as fulfilled and records the fulfillment timestamp."))
+
+  (action :aeb-industry-rule-catalog/append-audit-ledger-entry
+    (:target :aeb-industry-rule-catalog/AuditLedgerEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Appends a new immutable entry to the audit ledger documenting a compliance event."))
+
+  (action :aeb-industry-rule-catalog/impose-sanction
+    (:target :aeb-industry-rule-catalog/SanctionRecord)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Creates a sanction record against a member institution for rule non-compliance."))
+
+  (action :aeb-industry-rule-catalog/revoke-rule-revision
+    (:target :aeb-industry-rule-catalog/RegulatoryRule)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Deactivates a specific revision of a regulatory rule and logs the revocation to the audit ledger."))
+
+)
